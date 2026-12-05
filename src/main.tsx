@@ -7,7 +7,17 @@ import { ProjectTools } from './ProjectTools';
 import { exportPng } from './drawing-export';
 import { DrawingShare } from './DrawingShare';
 import { ManualEditor } from './ManualEditor';
+import { NumberField } from './NumberField';
 import './style.css';
+
+function toCmString(mm: string) {
+  return mm === '' ? '' : String(Number(mm) / 10);
+}
+
+function toMmString(cm: string) {
+  const value = Number(cm);
+  return cm !== '' && Number.isFinite(value) && value > 0 ? String(Math.round(value * 10)) : '';
+}
 
 function positiveInteger(value: number) {
   return Number.isInteger(value) && value > 0
@@ -34,6 +44,8 @@ function SlabEditor({ initialProject, database }: {
   const [partHeight, setPartHeight] = useState('');
   const [partName, setPartName] = useState('');
   const [quantity, setQuantity] = useState('1');
+  const [slabWidth, setSlabWidth] = useState(() => toCmString(initialProject.width));
+  const [slabHeight, setSlabHeight] = useState(() => toCmString(initialProject.height));
   const drawing = useRef<SVGSVGElement>(null);
   const cutsList = useRef<HTMLDetailsElement>(null);
   const [exportError, setExportError] = useState(false);
@@ -65,17 +77,23 @@ function SlabEditor({ initialProject, database }: {
     setError(false);
     if (!valid || !validKerf || parts.length === 0) return;
 
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL('./cutting.worker.ts', import.meta.url), { type: 'module' });
-    } catch {
-      setError(true);
-      return;
-    }
-    worker.onmessage = (event: MessageEvent<CutResult>) => setResult(event.data);
-    worker.onerror = () => setError(true);
-    worker.postMessage({ width: widthMm, height: heightMm, kerf: kerfMm, parts, minimumOffcutWidth });
-    return () => worker.terminate();
+    let worker: Worker | undefined;
+    // Невелика пауза, щоб не перераховувати розкрій на кожне натискання клавіші.
+    const timeout = window.setTimeout(() => {
+      try {
+        worker = new Worker(new URL('./cutting.worker.ts', import.meta.url), { type: 'module' });
+      } catch {
+        setError(true);
+        return;
+      }
+      worker.onmessage = (event: MessageEvent<CutResult>) => setResult(event.data);
+      worker.onerror = () => setError(true);
+      worker.postMessage({ width: widthMm, height: heightMm, kerf: kerfMm, parts, minimumOffcutWidth });
+    }, 250);
+    return () => {
+      window.clearTimeout(timeout);
+      worker?.terminate();
+    };
   }, [widthMm, heightMm, kerfMm, valid, validKerf, parts, minimumOffcutWidth]);
 
   function addPart(event: FormEvent<HTMLFormElement>) {
@@ -126,6 +144,8 @@ function SlabEditor({ initialProject, database }: {
       <ProjectTools database={database} project={project} openProject={(next) => {
         clearPartForm();
         setManual(false);
+        setSlabWidth(toCmString(next.width));
+        setSlabHeight(toCmString(next.height));
         setProject(next);
       }} />
       <div className="editor">
@@ -133,50 +153,55 @@ function SlabEditor({ initialProject, database }: {
           <section aria-labelledby="slab-heading">
             <h2 id="slab-heading">Плита</h2>
             <div className="dimensions">
-              <label>Ширина, см
-                <input type="number" min="0.1" step="0.1" required
-                  value={width === '' ? '' : Number(width) / 10} onChange={(event) => updateProject({ width: event.target.value === '' ? '' : String(Math.round(event.target.valueAsNumber * 10)) })} />
-              </label>
-              <label>Висота, см
-                <input type="number" min="0.1" step="0.1" required
-                  value={height === '' ? '' : Number(height) / 10} onChange={(event) => updateProject({ height: event.target.value === '' ? '' : String(Math.round(event.target.valueAsNumber * 10)) })} />
-              </label>
-              <label>Ширина пропилу, мм
-                <input type="number" min="0" step={1 / unitsPerMillimeter} required
-                  value={kerf} onChange={(event) => updateProject({ kerf: event.target.value })} />
-              </label>
+              <NumberField label="Ширина, см" value={slabWidth} min={10} max={400} step={0.1}
+                nudgeStep={1} dialStep={5} labelEvery={50} required
+                onChange={(next) => {
+                  setSlabWidth(next);
+                  updateProject({ width: toMmString(next) });
+                }} />
+              <NumberField label="Висота, см" value={slabHeight} min={10} max={400} step={0.1}
+                nudgeStep={1} dialStep={5} labelEvery={50} required
+                onChange={(next) => {
+                  setSlabHeight(next);
+                  updateProject({ height: toMmString(next) });
+                }} />
+              <NumberField label="Ширина пропилу, мм" value={kerf} min={0} max={20}
+                step={1 / unitsPerMillimeter} dial={false} required
+                onChange={(next) => updateProject({ kerf: next })} />
             </div>
           </section>
           <section aria-labelledby="parts-heading">
             <h2 id="parts-heading">Деталі</h2>
             <form onSubmit={addPart}>
               <div className="dimensions">
-                <label>Ширина, см
-                  <input type="number" min="0.1" step="0.1" required
-                    value={partWidth} onChange={(event) => setPartWidth(event.target.value)} />
-                </label>
-                <label>Висота, см
-                  <input type="number" min="0.1" step="0.1" required
-                    value={partHeight} onChange={(event) => setPartHeight(event.target.value)} />
-                </label>
-                <label>Назва
+                <NumberField label="Ширина, см" value={partWidth} min={1} max={400} step={0.1}
+                  nudgeStep={1} labelEvery={10} required onChange={setPartWidth} />
+                <NumberField label="Висота, см" value={partHeight} min={1} max={400} step={0.1}
+                  nudgeStep={1} labelEvery={10} required onChange={setPartHeight} />
+                {editing === null && (
+                  <NumberField label="Кількість" value={quantity} min={1} max={99}
+                    labelEvery={5} required onChange={setQuantity} />
+                )}
+                <label>Назва (необов’язково)
                   <input value={partName} onChange={(event) => setPartName(event.target.value)} />
                 </label>
-                {editing === null && (
-                  <label>Кількість
-                    <input type="number" min="1" max="999" step="1" required
-                      value={quantity} onChange={(event) => setQuantity(event.target.value)} />
-                  </label>
-                )}
               </div>
-              <button type="submit">{editing === null ? 'Додати деталі' : 'Зберегти деталь'}</button>
-              {editing !== null && <button type="button" onClick={clearPartForm}>Скасувати</button>}
+              <div className="toolbar form-actions">
+                <button type="submit" className="primary">
+                  {editing === null ? 'Додати деталі' : 'Зберегти деталь'}
+                </button>
+                {editing !== null && <button type="button" onClick={clearPartForm}>Скасувати</button>}
+              </div>
             </form>
             {parts.length > 0 && (
               <ul className="parts">
                 {parts.map((part) => (
-                  <li key={part.id}>
-                    <span>D{part.id} {part.name} · {part.width / 10} × {part.height / 10} см</span>
+                  <li key={part.id} className={editing === part.id ? 'editing' : undefined}>
+                    <span className="part-info">
+                      <strong>D{part.id}</strong> {part.width / 10} × {part.height / 10} см
+                      {part.name ? ` · ${part.name}` : ''}
+                    </span>
+                    <span className="row-actions">
                     <button type="button" onClick={() => {
                       setEditing(part.id);
                       setPartWidth(String(part.width / 10));
@@ -191,6 +216,7 @@ function SlabEditor({ initialProject, database }: {
                       }}>
                       Видалити
                     </button>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -239,7 +265,7 @@ function SlabEditor({ initialProject, database }: {
             </div>
           )}
           {result && result.placed.length > 0 && (
-            <button type="button" onClick={() => setManual(!manual)}>
+            <button type="button" className="manual-toggle" onClick={() => setManual(!manual)}>
               {manual ? 'Повернутися до автоматичного розкрою' : 'Редагувати розкладку вручну'}
             </button>
           )}

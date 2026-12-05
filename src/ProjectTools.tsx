@@ -2,7 +2,7 @@ import { download } from './drawing-export';
 import { canPlace } from './manual-layout';
 import type { Placement } from './cutting';
 import { useEffect, useState, type ChangeEvent } from 'react';
-import { listSavedProjects, saveNamedProject, type Project, type SavedProject } from './project-storage';
+import { deleteNamedProject, listSavedProjects, saveNamedProject, type Project, type SavedProject } from './project-storage';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -61,6 +61,7 @@ export function ProjectTools({ database, project, openProject }: {
   const [name, setName] = useState('');
   const [active, setActive] = useState('');
   const [status, setStatus] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState('');
 
   useEffect(() => {
     if (!database) return;
@@ -92,7 +93,7 @@ export function ProjectTools({ database, project, openProject }: {
         <>
           <label>Назва проєкту<input value={name} onChange={(event) => setName(event.target.value)} /></label>
           <div className="toolbar">
-            <button type="button" disabled={!name.trim() || !isProject(project)} onClick={async () => {
+            <button type="button" className="primary" disabled={!name.trim() || !isProject(project)} onClick={async () => {
               const entry = { id: active || crypto.randomUUID(), name: name.trim(), project };
               try {
                 await saveNamedProject(database, entry);
@@ -109,12 +110,38 @@ export function ProjectTools({ database, project, openProject }: {
           </div>
           {entries.length > 0 && (
             <ul className="parts">{entries.map((entry) => (
-              <li key={entry.id}><button type="button" onClick={() => {
-                setActive(entry.id);
-                setName(entry.name);
-                openProject(entry.project);
-                setStatus('Проєкт відкрито.');
-              }}>{entry.name}</button></li>
+              <li key={entry.id}>
+                <button type="button" className="entry-name" onClick={() => {
+                  setActive(entry.id);
+                  setName(entry.name);
+                  setConfirmDelete('');
+                  openProject(entry.project);
+                  setStatus('Проєкт відкрито.');
+                }}>{entry.name}</button>
+                <span className="row-actions">
+                  {confirmDelete === entry.id && (
+                    <button type="button" onClick={() => setConfirmDelete('')}>Ні</button>
+                  )}
+                  <button type="button" className={confirmDelete === entry.id ? 'danger' : undefined}
+                    onClick={async () => {
+                      if (confirmDelete !== entry.id) {
+                        setConfirmDelete(entry.id);
+                        return;
+                      }
+                      try {
+                        await deleteNamedProject(database, entry.id);
+                        setEntries(await listSavedProjects(database));
+                        if (active === entry.id) setActive('');
+                        setStatus('Проєкт видалено.');
+                      } catch {
+                        setStatus('Не вдалося видалити проєкт.');
+                      }
+                      setConfirmDelete('');
+                    }}>
+                    {confirmDelete === entry.id ? 'Так, видалити' : 'Видалити'}
+                  </button>
+                </span>
+              </li>
             ))}</ul>
           )}
         </>

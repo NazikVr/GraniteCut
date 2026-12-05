@@ -69,3 +69,12 @@ export function saveNamedProject(database: IDBDatabase, entry: SavedProject): Pr
     transaction.onabort = () => reject(transaction.error);
   });
 }
+
+export function deleteNamedProject(database: IDBDatabase, id: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(storeName, 'readwrite');
+    transaction.objectStore(storeName).delete(`saved:${id}`);
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error);
+  });
+}

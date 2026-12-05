@@ -59,6 +59,39 @@ export function manualCutPlan(parts: Placement[], width: number, height: number,
     if (group.length === 1) return trim(group[0], block);
     const key = [block.x, block.y, block.width, block.height].join(':');
     if (failed.has(key)) return null;
+    // Спершу відрізаємо порожні смуги по краях блоку, щоб залишок був суцільним.
+    for (const [axis, size, direction] of axes) {
+      let start = Infinity;
+      let end = -Infinity;
+      for (const part of group) {
+        start = Math.min(start, part[axis]);
+        end = Math.max(end, part[axis] + part[size]);
+      }
+      const far = block[axis] + block[size] - end;
+      if (far >= gap) {
+        const inner = check(group, { ...block, [size]: end - block[axis] });
+        if (inner) {
+          return {
+            cuts: [{ ...block, [axis]: end, [size]: gap, axis: direction }, ...inner.cuts],
+            offcuts: far > gap
+              ? [...inner.offcuts, { ...block, [axis]: end + gap, [size]: far - gap }]
+              : inner.offcuts,
+          };
+        }
+      }
+      const near = start - block[axis];
+      if (near >= gap) {
+        const inner = check(group, { ...block, [axis]: start, [size]: block[size] - near });
+        if (inner) {
+          return {
+            cuts: [{ ...block, [axis]: start - gap, [size]: gap, axis: direction }, ...inner.cuts],
+            offcuts: near > gap
+              ? [...inner.offcuts, { ...block, [size]: near - gap }]
+              : inner.offcuts,
+          };
+        }
+      }
+    }
     for (const [axis, size, direction] of axes) {
       const positions = new Set(group.flatMap((part) => [part[axis] + part[size], part[axis] - gap]));
       for (const position of positions) {
