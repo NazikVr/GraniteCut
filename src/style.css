@@ -1,0 +1,83 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #eef1ed;
+  background: #171b19;
+  color-scheme: dark;
+}
+
+body { margin: 0; }
+main { max-width: 64rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+h1 { color: #c4e1a8; }
+section { background: #222825; padding: clamp(1rem, 3vw, 2rem); border-radius: 1rem; }
+h2 { margin-top: 0; font-size: 1.125rem; }
+.dimensions { display: flex; flex-wrap: wrap; gap: 1rem; }
+label { display: grid; gap: 0.5rem; }
+input {
+  width: 9rem;
+  max-width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  padding: 0.625rem;
+  border: 1px solid #6f7d73;
+  border-radius: 0.375rem;
+}
+figure { margin: 1.5rem 0 0; }
+svg { display: block; width: 100%; height: clamp(12rem, 48vh, 30rem); }
+rect { fill: #82947e; }
+figcaption { margin-top: 0.75rem; text-align: center; }
+
+.editor { display: grid; gap: 1rem; align-items: start; }
+.controls { display: grid; gap: 1rem; }
+@media (min-width: 54rem) {
+  .editor { grid-template-columns: 22rem minmax(0, 1fr); }
+}
+.slab { fill: #82947e; }
+.part { fill: #c4e1a8; stroke: #273c29; vector-effect: non-scaling-stroke; }
+svg text { fill: #1d2920; }
+button {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #6f7d73;
+  border-radius: 0.375rem;
+}
+form > button { margin-top: 1rem; background: #c4e1a8; color: #171b19; }
+.parts { list-style: none; padding: 0; margin-bottom: 0; display: grid; gap: 0.5rem; }
+.parts li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+
+.part { fill: #9fc6e8; }
+.offcut { fill: #a1a5a0; stroke: #28352d; vector-effect: non-scaling-stroke; }
+.offcut.largest { fill: #abc99b; }
+.cut { stroke: #982c2a; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.parts li { flex-wrap: wrap; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 0.4rem 1rem; }
+dd { margin: 0; text-align: right; }
+
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 1rem 0; }
+.canvas-scroll { overflow: auto; max-height: 65vh; }
+.manual-canvas { height: auto; touch-action: none; }
+.manual-canvas [data-part] { cursor: grab; }
+.manual-canvas .selected { stroke: #182b53; stroke-width: 3; }
+
+.project-tools { margin: 0 0 1rem; }
+.project-tools > label { margin-top: 0.75rem; max-width: 14rem; }
+@media print {
+  :root, section { background: white; color: black; color-scheme: light; }
+  h1 { color: black; }
+  .controls, .project-tools, button, .export-tools { display: none; }
+  .editor { display: block; }
+  svg { height: 12cm; }
+  figure { break-inside: avoid; }
+}
+
+@media print {
+  .canvas-scroll { overflow: visible; max-height: none; }
+  .manual-canvas { width: 100% !important; height: 12cm; }
+  .toolbar { display: none; }
+}
+
+.share-options { flex-basis: 100%; }
+.share-options .toolbar { margin: 0.5rem 0; }
+
+.offcut-settings button[aria-pressed="true"] { background: #c4e1a8; color: #171b19; }
+@media print { .offcut-settings { display: none; } }
