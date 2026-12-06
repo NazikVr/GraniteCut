@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
 import { preferredOffcut, unitsPerMillimeter, type CutResult } from './cutting';
-import { loadProject, openProjectDatabase, saveProject, type Project } from './project-storage';
+import { appendHistory, loadProject, openProjectDatabase, saveProject, type Project } from './project-storage';
 import { ProjectTools } from './ProjectTools';
+import { HistoryPanel } from './HistoryPanel';
 import { exportPng } from './drawing-export';
 import { DrawingShare } from './DrawingShare';
 import { ManualEditor } from './ManualEditor';
@@ -72,6 +73,24 @@ function SlabEditor({ initialProject, database }: {
     return () => { current = false; };
   }, [database, initialProject, project]);
 
+  // Автоматична історія: записуємо знімок проєкту, коли зміни «вляглися».
+  const historyRecorded = useRef<string | null>(null);
+  useEffect(() => {
+    if (!database) return;
+    const serialized = JSON.stringify(project);
+    if (historyRecorded.current === null) {
+      // Стан, завантажений під час відкриття, уже записаний раніше.
+      historyRecorded.current = serialized;
+      return;
+    }
+    if (historyRecorded.current === serialized) return;
+    const timeout = window.setTimeout(() => {
+      historyRecorded.current = serialized;
+      appendHistory(database, { time: Date.now(), project }).catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(timeout);
+  }, [database, project]);
+
   useEffect(() => {
     setResult(null);
     setError(false);
@@ -126,6 +145,14 @@ function SlabEditor({ initialProject, database }: {
     setProject((previous) => ({ ...previous, manualLayout: undefined, ...changes }));
   }
 
+  function openProject(next: Project) {
+    clearPartForm();
+    setManual(false);
+    setSlabWidth(toCmString(next.width));
+    setSlabHeight(toCmString(next.height));
+    setProject(next);
+  }
+
   const largest = result?.offcuts.length ? preferredOffcut(result.offcuts, minimumOffcutWidth) : undefined;
   const usefulLongOffcut = preferLongOffcut && largest
     && Math.min(largest.width, largest.height) >= minimumOffcutWidth;
@@ -141,13 +168,8 @@ function SlabEditor({ initialProject, database }: {
       {(!database || saveError) && (
         <p role="status">Локальне збереження недоступне. Зміни можуть втратитися після закриття сторінки.</p>
       )}
-      <ProjectTools database={database} project={project} openProject={(next) => {
-        clearPartForm();
-        setManual(false);
-        setSlabWidth(toCmString(next.width));
-        setSlabHeight(toCmString(next.height));
-        setProject(next);
-      }} />
+      <ProjectTools database={database} project={project} openProject={openProject} />
+      <HistoryPanel database={database} openProject={openProject} />
       <div className="editor">
         <div className="controls">
           <section aria-labelledby="slab-heading">

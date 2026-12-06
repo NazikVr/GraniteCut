@@ -208,6 +208,20 @@ dd { margin: 0; text-align: right; }
 .manual-canvas [data-part] { cursor: grab; }
 .manual-canvas .selected { stroke: #182b53; stroke-width: 3; }
 
+/* --- Тимчасове полотно (буфер) --- */
+.buffer-zone { margin-top: 1rem; }
+.buffer-zone h3 { margin: 0 0 0.5rem; font-size: 1rem; color: #9aa89e; }
+.buffer-scroll { max-height: 45vh; }
+.buffer-area {
+  fill: #2e3531;
+  stroke: #6f7d73;
+  stroke-width: 2;
+  stroke-dasharray: 8 6;
+  vector-effect: non-scaling-stroke;
+}
+.hint { font-size: 0.85rem; color: #9aa89e; }
+.buffer-zone .hint { margin: 0.5rem 0 0; }
+
 .project-tools { margin: 0 0 1rem; }
 .project-tools summary {
   cursor: pointer;
@@ -237,4 +251,5 @@ details:not(.project-tools) summary { cursor: pointer; padding: 0.4rem 0; }
   .canvas-scroll { overflow: visible; max-height: none; }
   .manual-canvas { width: 100% !important; height: 12cm; }
   .toolbar { display: none; }
+  .buffer-zone { display: none; }
 }

@@ -12,12 +12,21 @@ export interface Project {
 }
 
 const storeName = 'projects';
+const historyStoreName = 'history';
 const projectKey = 'current';
+export const historyLimit = 100;
 
 export function openProjectDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open('granitecut', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+    const request = indexedDB.open('granitecut', 2);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(storeName)) {
+        request.result.createObjectStore(storeName);
+      }
+      if (!request.result.objectStoreNames.contains(historyStoreName)) {
+        request.result.createObjectStore(historyStoreName, { autoIncrement: true });
+      }
+    };
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close();
       resolve(request.result);
@@ -74,6 +83,61 @@ export function deleteNamedProject(database: IDBDatabase, id: string): Promise<v
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, 'readwrite');
     transaction.objectStore(storeName).delete(`saved:${id}`);
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+export interface HistoryEntry {
+  time: number;
+  project: Project;
+}
+
+export interface StoredHistoryEntry extends HistoryEntry {
+  key: number;
+}
+
+export function appendHistory(database: IDBDatabase, entry: HistoryEntry): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(historyStoreName, 'readwrite');
+    const store = transaction.objectStore(historyStoreName);
+    store.add(entry);
+    const count = store.count();
+    count.onsuccess = () => {
+      let excess = count.result - historyLimit;
+      if (excess <= 0) return;
+      // Ключі зростають, тому курсор із початку проходить найстаріші записи.
+      const cursorRequest = store.openKeyCursor();
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor || excess <= 0) return;
+        store.delete(cursor.primaryKey);
+        excess -= 1;
+        cursor.continue();
+      };
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+export function listHistory(database: IDBDatabase): Promise<StoredHistoryEntry[]> {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(historyStoreName);
+    const store = transaction.objectStore(historyStoreName);
+    const values: IDBRequest<HistoryEntry[]> = store.getAll();
+    const keys = store.getAllKeys();
+    transaction.oncomplete = () => resolve(values.result
+      .map((entry, index) => ({ ...entry, key: Number(keys.result[index]) }))
+      .reverse());
+    transaction.onabort = () => reject(transaction.error);
+  });
+}
+
+export function clearHistory(database: IDBDatabase): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const transaction = database.transaction(historyStoreName, 'readwrite');
+    transaction.objectStore(historyStoreName).clear();
     transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(transaction.error);
   });
