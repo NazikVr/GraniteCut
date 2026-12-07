@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { createRoot } from 'react-dom/client';
-import { preferredOffcut, unitsPerMillimeter, type CutResult } from './cutting';
+import { preferredOffcut, totalCutLength, unitsPerMillimeter, type CutResult } from './cutting';
 import { appendHistory, loadProject, openProjectDatabase, saveProject, type Project } from './project-storage';
 import { ProjectTools } from './ProjectTools';
 import { HistoryPanel } from './HistoryPanel';
@@ -161,6 +161,7 @@ function SlabEditor({ initialProject, database }: {
   const otherOffcuts = result?.offcuts.reduce((sum, offcut) =>
     offcut === largest ? sum : sum + offcut.width * offcut.height, 0) ?? 0;
   const squareMeters = (area: number) => (area / 1_000_000).toLocaleString('uk-UA', { maximumFractionDigits: 4 });
+  const linearMeters = (length: number) => (length / 1000).toLocaleString('uk-UA', { maximumFractionDigits: 2 });
 
   return (
     <main>
@@ -348,6 +349,7 @@ function SlabEditor({ initialProject, database }: {
                     <dt>Інші залишки</dt><dd>{squareMeters(otherOffcuts)} м²</dd>
                     <dt>Втрати на пропили</dt><dd>{squareMeters(cutLoss)} м²</dd>
                     <dt>Кількість різів</dt><dd>{result.cuts.length}</dd>
+                    <dt>Довжина різів</dt><dd>{linearMeters(totalCutLength(result.cuts))} пог. м</dd>
                   </dl>
                   {preferLongOffcut && !usefulLongOffcut && (
                     <p>У цій розкладці немає залишку шириною від {minimumOffcutCm} см.</p>

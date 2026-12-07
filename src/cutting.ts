@@ -40,6 +40,11 @@ export interface CutResult {
 
 export const unitsPerMillimeter = 10;
 
+export function totalCutLength(cuts: Cut[]) {
+  return cuts.reduce((sum, cut) =>
+    sum + (cut.axis === 'vertical' ? cut.height : cut.width), 0);
+}
+
 interface Layout extends CutResult {
   preferredOffcut: Rectangle;
 }

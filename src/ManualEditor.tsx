@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type PointerEvent, type Ref, type RefCallback, type MutableRefObject } from 'react';
-import type { Part, Placement, Rectangle } from './cutting';
+import { totalCutLength, type Part, type Placement, type Rectangle } from './cutting';
 import { canPlace, manualCutPlan } from './manual-layout';
 
 interface Props {
@@ -382,7 +382,7 @@ export function ManualEditor({ initial, parts, drawing, cutsList, width, height,
         ? 'Цю розкладку не можна порізати наскрізними прямими різами.' : '')}</p>
       {plan && (
         <>
-          <p>Різів {plan.cuts.length}. {largest && `Найбільший залишок ${largest.width / 10} × ${largest.height / 10} см.`}</p>
+          <p>Різів {plan.cuts.length} · {(totalCutLength(plan.cuts) / 1000).toLocaleString('uk-UA', { maximumFractionDigits: 2 })} пог. м. {largest && `Найбільший залишок ${largest.width / 10} × ${largest.height / 10} см.`}</p>
           {plan.cuts.length > 0 && (
             <details ref={cutsList}>
               <summary>Послідовність різів</summary>
